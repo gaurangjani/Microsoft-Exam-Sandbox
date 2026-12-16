@@ -110,6 +110,11 @@ OPENROUTER_MODEL=openai/gpt-3.5-turbo
 
 ---
 
+
+### Choosing your own AI provider and model
+
+Visitors can click **⚙️ AI Model** on the exam list to pick a provider (OpenRouter, OpenAI, Anthropic, Google Gemini, Groq, Mistral, or any HTTPS OpenAI-compatible endpoint), enter a model name and their own API key. The key is kept in the browser (cleared on tab close unless "Remember on this device" is ticked) and is forwarded by the server for each request without being stored or logged. Without a personal key, the server default is used (`LLM_PROVIDER` / `LLM_MODEL` / `LLM_API_KEY`; the original `OPENROUTER_*` variables still work), and user model overrides are ignored so nobody can spend the deployer's key on another model.
+
 ## 🚢 Deployment
 
 ### Deploy to Vercel (1 minute)
