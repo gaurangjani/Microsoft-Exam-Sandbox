@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { PROVIDERS, DEFAULT_PROVIDER } from '@/lib/llm-providers';
-import { getStoredLlmSettings, saveLlmSettings, clearLlmSettings } from '@/lib/llm-settings';
+import { getStoredLlmSettings, saveLlmSettings, clearLlmSettings, getSessionId } from '@/lib/llm-settings';
 
 export default function ModelSettings({ onClose }) {
   const saved = getStoredLlmSettings();
@@ -19,6 +19,18 @@ export default function ModelSettings({ onClose }) {
   const [failedValidation, setFailedValidation] = useState(false);
 
   const p = PROVIDERS[provider];
+  const [modelOptions, setModelOptions] = useState([]);
+
+  useEffect(() => {
+    setModelOptions([]);
+    if (!p.modelsUrl) return;
+    let cancelled = false;
+    fetch(`/api/llm-models?provider=${provider}`)
+      .then((r) => r.json())
+      .then((d) => !cancelled && setModelOptions(d.models || []))
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [provider, p.modelsUrl]);
   const usingOwnKey = !!saved?.apiKey;
 
   function buildSettings() {
@@ -36,7 +48,7 @@ export default function ModelSettings({ onClose }) {
     const res = await fetch('/api/validate-llm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ llm: buildSettings() }),
+      body: JSON.stringify({ llm: { ...buildSettings(), sessionId: getSessionId() } }),
     });
     return res.json();
   }
@@ -142,6 +154,7 @@ export default function ModelSettings({ onClose }) {
         <label style={styles.label} htmlFor="llm-model">Model</label>
         <input
           id="llm-model"
+          list="llm-model-options"
           type="text"
           placeholder={p.defaultModel || 'model name'}
           value={model}
@@ -150,7 +163,13 @@ export default function ModelSettings({ onClose }) {
           autoComplete="off"
           spellCheck={false}
         />
+        <datalist id="llm-model-options">
+          {modelOptions.map((m) => (
+            <option key={m.id} value={m.id}>{m.name}</option>
+          ))}
+        </datalist>
         <div style={styles.hint}>
+          {modelOptions.length > 0 && `${modelOptions.length} models available — start typing or open the list. `}
           {p.modelHint}
           {p.defaultModel && ' — leave blank for the default.'}
         </div>

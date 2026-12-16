@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { calculateScore } from '@/lib/question-generator';
-import { getStoredLlmSettings } from '@/lib/llm-settings';
+import { getLlmRequestSettings } from '@/lib/llm-settings';
 
 export default function ExamSession({ exam, onComplete, onError }) {
   const [questions, setQuestions] = useState([]);
@@ -63,7 +63,7 @@ export default function ExamSession({ exam, onComplete, onError }) {
       const response = await fetch('/api/generate-questions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examCode: exam.code, llm: getStoredLlmSettings() }),
+        body: JSON.stringify({ examCode: exam.code, llm: getLlmRequestSettings() }),
       });
 
       const data = await response.json();
@@ -91,7 +91,7 @@ export default function ExamSession({ exam, onComplete, onError }) {
       const response = await fetch('/api/generate-questions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ examCode: exam.code, batchIndex, llm: getStoredLlmSettings() }),
+        body: JSON.stringify({ examCode: exam.code, batchIndex, llm: getLlmRequestSettings() }),
       });
 
       if (!response.ok) {
