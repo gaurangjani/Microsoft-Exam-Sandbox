@@ -49,7 +49,12 @@ export default function ModelSettings({ onClose }) {
     setChecking(true);
     try {
       const r = await validate();
-      setStatus(r.ok ? { ok: true, text: `Connected to ${r.provider} (${r.model}) in ${r.latencyMs} ms.` } : { ok: false, text: r.error });
+      if (r.ok && r.switchedFrom) setStyle(r.style);
+      setStatus(
+        r.ok
+          ? { ok: true, text: `Connected to ${r.provider} (${r.model}) in ${r.latencyMs} ms.${r.switchedFrom ? ` The ${r.switchedFrom} format failed, so API format was switched to "${r.style}" — click Save to keep it.` : ''}` }
+          : { ok: false, text: r.error }
+      );
     } catch {
       setStatus({ ok: false, text: 'Could not run the check. Network problem?' });
     } finally {
@@ -71,7 +76,8 @@ export default function ModelSettings({ onClose }) {
     try {
       const r = await validate();
       if (r.ok) {
-        persist();
+        saveLlmSettings({ ...buildSettings(), style: r.style && r.style !== p.style ? r.style : '' }, remember);
+        onClose();
         return;
       }
       setStatus({ ok: false, text: r.error });

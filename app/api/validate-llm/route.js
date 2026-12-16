@@ -1,4 +1,4 @@
-import { resolveLlmConfig, callLlm } from '@/lib/llm-providers';
+import { resolveLlmConfig, validateLlm } from '@/lib/llm-providers';
 import { getRateLimitStatus, getClientIp } from '@/lib/rate-limit';
 
 export const maxDuration = 40;
@@ -31,21 +31,17 @@ export async function POST(request) {
   }
 
   const started = Date.now();
-  try {
-    await callLlm(config, 'Reply with the single word: OK', { maxTokens: 16, allowEmpty: true });
+  const result = await validateLlm(config);
+  if (result.ok) {
     return Response.json({
       ok: true,
       provider: config.provider.label,
       model: config.model,
       endpoint: config.baseUrl,
+      style: result.style,
+      switchedFrom: result.switchedFrom || null,
       latencyMs: Date.now() - started,
     });
-  } catch (error) {
-    let hint = '';
-    if (error.status === 401 || error.status === 403) hint = ' — the API key was rejected or lacks access.';
-    else if (error.status === 404) hint = ' — check the endpoint URL, API format and model name.';
-    else if (error.status === 429) hint = ' — rate limited or out of credits on your provider account.';
-    else if (error.status === 400) hint = ' — the provider rejected the request; check the model name and API format.';
-    return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 200 });
   }
+  return Response.json({ ok: false, error: `${result.error}${result.hint ? ' — ' + result.hint : ''}` });
 }
