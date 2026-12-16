@@ -14,28 +14,74 @@ export default function ModelSettings({ onClose }) {
   const [remember, setRemember] = useState(!!saved?.remember);
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState(null); // { ok, text }
+  const [checking, setChecking] = useState(false);
+  const [failedValidation, setFailedValidation] = useState(false);
 
   const p = PROVIDERS[provider];
   const usingOwnKey = !!saved?.apiKey;
 
-  function handleSave() {
-    if (!apiKey.trim()) {
-      setError('Enter an API key, or use "Use server default" to go back to the built-in model.');
-      return;
+  function buildSettings() {
+    return { provider, model: model.trim(), apiKey: apiKey.trim(), baseUrl: baseUrl.trim(), style: style && style !== p.style ? style : '' };
+  }
+
+  function localError() {
+    if (!apiKey.trim()) return 'Enter an API key, or use "Use server default" to go back to the built-in model.';
+    if (!(model.trim() || p.defaultModel)) return 'Enter a model name.';
+    if (provider === 'custom' && !baseUrl.trim()) return 'Enter the Base URL for your custom provider.';
+    return '';
+  }
+
+  async function validate() {
+    const res = await fetch('/api/validate-llm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ llm: buildSettings() }),
+    });
+    return res.json();
+  }
+
+  async function handleTest() {
+    const err = localError();
+    setStatus(null);
+    setError(err);
+    if (err) return;
+    setChecking(true);
+    try {
+      const r = await validate();
+      setStatus(r.ok ? { ok: true, text: `Connected to ${r.provider} (${r.model}) in ${r.latencyMs} ms.` } : { ok: false, text: r.error });
+    } catch {
+      setStatus({ ok: false, text: 'Could not run the check. Network problem?' });
+    } finally {
+      setChecking(false);
     }
-    if (!(model.trim() || p.defaultModel)) {
-      setError('Enter a model name.');
-      return;
-    }
-    if (provider === 'custom' && !baseUrl.trim()) {
-      setError('Enter the Base URL for your custom provider.');
-      return;
-    }
-    saveLlmSettings(
-      { provider, model: model.trim(), apiKey: apiKey.trim(), baseUrl: baseUrl.trim(), style: style && style !== p.style ? style : '' },
-      remember
-    );
+  }
+
+  function persist() {
+    saveLlmSettings(buildSettings(), remember);
     onClose();
+  }
+
+  async function handleSave() {
+    const err = localError();
+    setError(err);
+    setStatus(null);
+    if (err) return;
+    setChecking(true);
+    try {
+      const r = await validate();
+      if (r.ok) {
+        persist();
+        return;
+      }
+      setStatus({ ok: false, text: r.error });
+      setFailedValidation(true);
+    } catch {
+      setStatus({ ok: false, text: 'Could not validate (network problem).' });
+      setFailedValidation(true);
+    } finally {
+      setChecking(false);
+    }
   }
 
   function handleReset() {
@@ -77,13 +123,14 @@ export default function ModelSettings({ onClose }) {
         />
         <div style={styles.hint}>
           {p.baseUrl ? 'Leave blank to use the default shown. ' : ''}Must be a public https:// URL.
-          Requests go to <code>{(baseUrl.trim() || p.baseUrl || '…').replace(/\/+$/, '')}/{(style || p.style) === 'anthropic' ? 'messages' : 'chat/completions'}</code>
+          Requests go to <code>{(baseUrl.trim() || p.baseUrl || '…').replace(/\/+$/, '')}/{{ anthropic: 'messages', responses: 'responses' }[style || p.style] || 'chat/completions'}</code>
         </div>
 
         <label style={styles.label} htmlFor="llm-style">API format</label>
         <select id="llm-style" value={style || p.style} onChange={(e) => setStyle(e.target.value)} style={styles.input}>
           <option value="openai">OpenAI-compatible (chat/completions)</option>
           <option value="anthropic">Anthropic-style (messages)</option>
+          <option value="responses">OpenAI Responses (responses)</option>
         </select>
 
         <label style={styles.label} htmlFor="llm-model">Model</label>
@@ -132,6 +179,11 @@ export default function ModelSettings({ onClose }) {
         </div>
 
         {error && <p style={styles.error} role="alert">{error}</p>}
+        {status && (
+          <p style={status.ok ? styles.success : styles.error} role="status">
+            {status.ok ? '✅ ' : '❌ '}{status.text}
+          </p>
+        )}
 
         <div style={styles.actions}>
           {usingOwnKey && (
@@ -139,7 +191,13 @@ export default function ModelSettings({ onClose }) {
           )}
           <span style={{ flex: 1 }} />
           <button type="button" onClick={onClose} style={styles.secondaryBtn}>Cancel</button>
-          <button type="button" onClick={handleSave} style={styles.primaryBtn}>Save</button>
+          <button type="button" onClick={handleTest} disabled={checking} style={styles.secondaryBtn}>
+            {checking ? 'Checking…' : 'Test connection'}
+          </button>
+          {failedValidation && (
+            <button type="button" onClick={persist} disabled={checking} style={styles.secondaryBtn}>Save anyway</button>
+          )}
+          <button type="button" onClick={handleSave} disabled={checking} style={styles.primaryBtn}>Save</button>
         </div>
       </div>
     </div>
@@ -188,6 +246,7 @@ const styles = {
   checkbox: { display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', marginBottom: '10px' },
   link: { color: 'var(--accent)' },
   error: { color: 'var(--danger)', fontSize: '13px', margin: '0 0 12px 0' },
+  success: { color: 'var(--accent)', fontSize: '13px', margin: '0 0 12px 0' },
   actions: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px' },
   primaryBtn: {
     padding: '10px 18px',
