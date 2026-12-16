@@ -28,7 +28,7 @@ export async function POST(request) {
       );
     }
 
-    const { examCode, batchIndex } = await request.json();
+    const { examCode, batchIndex, llm } = await request.json();
     console.log(`📨 [API] Exam: ${examCode}, Batch: ${batchIndex}`);
 
     if (!examCode || typeof examCode !== 'string') {
@@ -71,7 +71,7 @@ export async function POST(request) {
       }
 
       console.log(`🚀 [LLM] Generating batch ${batchNum} for ${examCode}...`);
-      const questions = await generateExamQuestions(examOutline, BATCH_SIZE, batchNum);
+      const questions = await generateExamQuestions(examOutline, BATCH_SIZE, batchNum, llm);
       console.log(`✅ [LLM] Generated ${questions.length} questions for batch ${batchNum}`);
       return Response.json({
         examCode,
@@ -85,7 +85,7 @@ export async function POST(request) {
 
     // Initial request: generate first batch
     console.log(`🚀 [LLM] Generating initial batch for ${examCode}...`);
-    const initialBatch = await generateExamQuestions(examOutline, BATCH_SIZE, 0);
+    const initialBatch = await generateExamQuestions(examOutline, BATCH_SIZE, 0, llm);
     console.log(`✅ [LLM] Generated ${initialBatch.length} questions for initial batch`);
     return Response.json({
       examCode,

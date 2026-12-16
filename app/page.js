@@ -1,13 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import ExamSelector from './components/ExamSelector';
 import ExamSession from './components/ExamSession';
+import ModelSettings from './components/ModelSettings';
+import { getStoredLlmSettings } from '@/lib/llm-settings';
 
 export default function Home() {
   const [currentView, setCurrentView] = useState('selector');
   const [selectedExam, setSelectedExam] = useState(null);
   const [error, setError] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
+  const [modelLabel, setModelLabel] = useState('Server default');
+
+  function refreshModelLabel() {
+    const s = getStoredLlmSettings();
+    setModelLabel(s?.apiKey ? `${s.provider}${s.model ? ' / ' + s.model : ''}` : 'Server default');
+  }
+
+  useEffect(() => {
+    refreshModelLabel();
+  }, []);
 
   function handleSelectExam(exam) {
     setSelectedExam(exam);
@@ -49,7 +62,22 @@ export default function Home() {
   return (
     <main style={styles.main}>
       {currentView === 'selector' && (
-        <ExamSelector onSelectExam={handleSelectExam} onError={handleError} />
+        <>
+          <div style={styles.settingsBar}>
+            <button onClick={() => setShowSettings(true)} style={styles.settingsBtn} title="Choose AI provider and model">
+              ⚙️ AI Model: {modelLabel}
+            </button>
+          </div>
+          <ExamSelector onSelectExam={handleSelectExam} onError={handleError} />
+        </>
+      )}
+      {showSettings && (
+        <ModelSettings
+          onClose={() => {
+            setShowSettings(false);
+            refreshModelLabel();
+          }}
+        />
       )}
       {currentView === 'session' && selectedExam && (
         <div>
@@ -95,6 +123,22 @@ const styles = {
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-contrast)',
     border: 'none',
+    borderRadius: '4px',
+    cursor: 'pointer',
+  },
+  settingsBar: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    padding: '16px 20px 0',
+    maxWidth: '1200px',
+    margin: '0 auto',
+  },
+  settingsBtn: {
+    padding: '8px 14px',
+    fontSize: '13px',
+    backgroundColor: 'var(--bg-surface)',
+    color: 'var(--accent)',
+    border: '1px solid var(--border-color)',
     borderRadius: '4px',
     cursor: 'pointer',
   },

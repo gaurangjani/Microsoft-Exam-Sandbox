@@ -1,4 +1,5 @@
 import { generateExamQuestions } from '@/lib/question-generator';
+import { resolveLlmConfig } from '@/lib/llm-providers';
 import { fetchExamOutline } from '@/lib/microsoft-learn';
 
 export const maxDuration = 40;
@@ -11,7 +12,13 @@ export async function GET(request) {
     return Response.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
-  const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
+  let model = 'unknown';
+  try {
+    const cfg = resolveLlmConfig(null);
+    model = `${cfg.provider.id}/${cfg.model}`;
+  } catch (error) {
+    return Response.json({ ok: false, model, error: error.message }, { status: 500 });
+  }
 
   try {
     const examOutline = await fetchExamOutline('AZ-900');
