@@ -10,6 +10,7 @@ export default function ModelSettings({ onClose }) {
   const [model, setModel] = useState(saved?.model || '');
   const [apiKey, setApiKey] = useState(saved?.apiKey || '');
   const [baseUrl, setBaseUrl] = useState(saved?.baseUrl || '');
+  const [style, setStyle] = useState(saved?.style || '');
   const [remember, setRemember] = useState(!!saved?.remember);
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
@@ -31,7 +32,7 @@ export default function ModelSettings({ onClose }) {
       return;
     }
     saveLlmSettings(
-      { provider, model: model.trim(), apiKey: apiKey.trim(), baseUrl: baseUrl.trim() },
+      { provider, model: model.trim(), apiKey: apiKey.trim(), baseUrl: baseUrl.trim(), style: style && style !== p.style ? style : '' },
       remember
     );
     onClose();
@@ -55,7 +56,7 @@ export default function ModelSettings({ onClose }) {
         <select
           id="llm-provider"
           value={provider}
-          onChange={(e) => { setProvider(e.target.value); setModel(''); setError(''); }}
+          onChange={(e) => { setProvider(e.target.value); setModel(''); setBaseUrl(''); setStyle(''); setError(''); }}
           style={styles.input}
         >
           {Object.values(PROVIDERS).map((x) => (
@@ -63,20 +64,27 @@ export default function ModelSettings({ onClose }) {
           ))}
         </select>
 
-        {provider === 'custom' && (
-          <>
-            <label style={styles.label} htmlFor="llm-base">Base URL</label>
-            <input
-              id="llm-base"
-              type="url"
-              placeholder="https://api.example.com/v1"
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.target.value)}
-              style={styles.input}
-              autoComplete="off"
-            />
-          </>
-        )}
+        <label style={styles.label} htmlFor="llm-base">Endpoint (Base URL)</label>
+        <input
+          id="llm-base"
+          type="url"
+          placeholder={p.baseUrl || 'https://api.example.com/v1'}
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          style={styles.input}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <div style={styles.hint}>
+          {p.baseUrl ? 'Leave blank to use the default shown. ' : ''}Must be a public https:// URL.
+          Requests go to <code>{(baseUrl.trim() || p.baseUrl || '…').replace(/\/+$/, '')}/{(style || p.style) === 'anthropic' ? 'messages' : 'chat/completions'}</code>
+        </div>
+
+        <label style={styles.label} htmlFor="llm-style">API format</label>
+        <select id="llm-style" value={style || p.style} onChange={(e) => setStyle(e.target.value)} style={styles.input}>
+          <option value="openai">OpenAI-compatible (chat/completions)</option>
+          <option value="anthropic">Anthropic-style (messages)</option>
+        </select>
 
         <label style={styles.label} htmlFor="llm-model">Model</label>
         <input
